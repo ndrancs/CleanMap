@@ -28,14 +28,14 @@ data class Scan(
 )
 
 fun category(name: String) = when (name.substringAfterLast('.', "").lowercase()) {
-    "jpg", "jpeg", "png", "webp", "heic", "gif", "dng" -> "Фото"
-    "mp4", "mkv", "mov", "avi", "webm" -> "Відео"
-    "mp3", "flac", "m4a", "ogg", "wav", "opus" -> "Аудіо"
+    "jpg", "jpeg", "png", "webp", "heic", "gif", "dng" -> "Photos"
+    "mp4", "mkv", "mov", "avi", "webm" -> "Videos"
+    "mp3", "flac", "m4a", "ogg", "wav", "opus" -> "Audio"
     "apk", "apks", "xapk" -> "APK"
-    "zip", "rar", "7z", "tar", "gz" -> "Архіви"
-    "iso", "obb", "pak", "bin", "dat", "big", "vpk", "wad", "nsp", "xci", "cso", "chd", "pkg" -> "Ігри та образи"
-    "pdf", "doc", "docx", "xls", "xlsx", "txt", "epub" -> "Документи"
-    else -> "Інші файли"
+    "zip", "rar", "7z", "tar", "gz" -> "Archives"
+    "iso", "obb", "pak", "bin", "dat", "big", "vpk", "wad", "nsp", "xci", "cso", "chd", "pkg" -> "Games & disk images"
+    "pdf", "doc", "docx", "xls", "xlsx", "txt", "epub" -> "Documents"
+    else -> "Other files"
 }
 
 object Scanner {
@@ -112,7 +112,7 @@ data class Progress(
 ) {
     val running get() = files || apps || android
     fun short() = listOfNotNull(
-        "файли: $fileCount".takeIf { files }, "програми: $appDone з $appAll".takeIf { apps },
-        "дані ігор".takeIf { android }
-    ).joinToString(" · ", "⏳ Сканую ")
+        "Files: $fileCount".takeIf { files }, "Apps: $appDone of $appAll".takeIf { apps },
+        "Game data".takeIf { android }
+    ).joinToString(" · ", "⏳ Scanning ")
 }

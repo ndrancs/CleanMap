@@ -107,13 +107,13 @@ fun App(resumes: Int) {
     fun work(block: suspend () -> Unit) {
         scope.launch {
             working = true
-            runCatching { block() }.onFailure { toast("Не вдалося: ${it.message}") }
+            runCatching { block() }.onFailure { toast("Failed: ${it.message}") }
             working = false
         }
     }
     fun shell(done: String, block: (IShellService) -> Boolean) = work {
         val ok = withContext(Dispatchers.IO) { Shizu.service()?.let(block) == true }
-        toast(if (ok) done else "Не вдалося. Перевірте Shizuku")
+        toast(if (ok) done else "Failed. Check Shizuku")
         appsRound++
     }
 
@@ -124,10 +124,10 @@ fun App(resumes: Int) {
                 val gone = moved.map { it.origin }
                 scan = scan.copy(files = scan.files.filterNot { f -> gone.any { f.path == it || f.path.startsWith("$it/") } })
                 trash = withContext(Dispatchers.IO) { Trash.list() }
-                if (moved.size < items.size) toast("Не переміщено: ${items.size - moved.size}")
+                if (moved.size < items.size) toast("Not moved: ${items.size - moved.size}")
                 if (moved.isNotEmpty()) scope.launch {
                     val result = snack.showSnackbar(
-                        "У кошику: ${moved.size}", "Скасувати", duration = SnackbarDuration.Long
+                        "In trash: ${moved.size}", "Undo", duration = SnackbarDuration.Long
                     )
                     if (result == SnackbarResult.ActionPerformed) work {
                         withContext(Dispatchers.IO) { moved.forEach { Trash.restore(ctx, it) } }
@@ -138,7 +138,7 @@ fun App(resumes: Int) {
         },
         restore = { item ->
             work {
-                if (!withContext(Dispatchers.IO) { Trash.restore(ctx, item) }) toast("Не вдалося відновити")
+                if (!withContext(Dispatchers.IO) { Trash.restore(ctx, item) }) toast("Couldn't restore item")
                 filesRound++
             }
         },
@@ -151,16 +151,16 @@ fun App(resumes: Int) {
         },
         settings = { leftForApp = true; ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$it"))) },
         uninstall = { leftForApp = true; ctx.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$it"))) },
-        clearCache = { pkg -> shell("Зовнішній кеш очищено") { it.clearExternalCache(pkg) } },
-        clearData = { pkg -> shell("Дані очищено") { it.clearData(pkg) } },
-        trimCaches = { shell("Кеш очищено") { it.trimCaches() } },
+        clearCache = { pkg -> shell("External cache cleared") { it.clearExternalCache(pkg) } },
+        clearData = { pkg -> shell("Data cleared") { it.clearData(pkg) } },
+        trimCaches = { shell("Cache cleared") { it.trimCaches() } },
         view = { path ->
             runCatching {
                 val file = java.io.File(path)
                 val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase()) ?: "*/*"
                 val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", file)
                 ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-            }.onFailure { toast("Нічим відкрити цей файл") }
+            }.onFailure { toast("No app can open this file") }
         }
     )
 

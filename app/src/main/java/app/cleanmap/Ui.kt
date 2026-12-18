@@ -75,23 +75,23 @@ fun Screen(
     var mode by rememberSaveable { mutableIntStateOf(0) }
     var folder by rememberSaveable { mutableStateOf(ROOT) }
     BackHandler(tab != 0 && (tab != 1 || mode != 0 || folder == ROOT)) { tab = 0 }
-    val titles = listOf("CleanMap", "Файли", "Застосунки", "Кошик")
+    val titles = listOf("CleanMap", "Files", "Apps", "Trash")
 
     Scaffold(
         snackbarHost = { SnackbarHost(snack) },
         topBar = {
             if (tab == 0) TopAppBar(title = { Text(titles[tab]) }, actions = {
                 FilledTonalButton(onRefresh, Modifier.padding(end = 12.dp), enabled = !progress.running) {
-                    Text(if (progress.running) "Сканую…" else "Оновити")
+                    Text(if (progress.running) "Scanning…" else "Refresh")
                 }
             })
         },
         bottomBar = {
             NavigationBar {
                 val tabs = listOf(
-                    "Огляд" to R.drawable.nav_home, "Файли" to R.drawable.nav_files,
-                    "Програми" to R.drawable.nav_apps,
-                    (if (trash.isEmpty()) "Кошик" else "Кошик (${trash.size})") to R.drawable.nav_trash
+                    "Overview" to R.drawable.nav_home, "Files" to R.drawable.nav_files,
+                    "Apps" to R.drawable.nav_apps,
+                    (if (trash.isEmpty()) "Trash" else "Trash (${trash.size})") to R.drawable.nav_trash
                 )
                 tabs.forEachIndexed { i, (name, icon) ->
                     NavigationBarItem(
@@ -113,22 +113,22 @@ fun Screen(
                     0 -> LazyColumn(contentPadding = PaddingValues(16.dp)) {
                         item { Ring(scan) }
                         item { AnimatedVisibility(progress.running) { ScanCard(progress, filesOk, usageOk, shizuku) } }
-                        if (!filesOk) item { Ask("1. Дати доступ до файлів", onFilesPermission) }
-                        if (!usageOk) item { Ask("2. Дати доступ до статистики програм", onUsagePermission) }
+                        if (!filesOk) item { Ask("1. Grant file access", onFilesPermission) }
+                        if (!usageOk) item { Ask("2. Grant app usage access", onUsagePermission) }
                         if (shizuku != Shizu.State.READY) item {
-                            Ask(if (shizuku == Shizu.State.OFF) "3. Запустіть Shizuku й торкніться тут" else "3. Дозволити Shizuku", onShizuku)
+                            Ask(if (shizuku == Shizu.State.OFF) "3. Start Shizuku, then tap here" else "3. Grant Shizuku access", onShizuku)
                         }
                         val rows = categories(scan)
-                        if (rows.isNotEmpty()) item { Header("Що займає місце (торкніться)") }
+                        if (rows.isNotEmpty()) item { Header("Storage usage (tap to browse)") }
                         items(rows, key = { it.first }) { (name, bytes) ->
                             Entry(name, "", bytes, scan.total, leading = { Badge(emoji(name)) }, onClick = {
-                                if (name == "Програми") tab = 2 else { type = name; mode = 1; tab = 1 }
+                                if (name == "Apps") tab = 2 else { type = name; mode = 1; tab = 1 }
                             })
                         }
                         if (scan.androidDirs > 0) item {
-                            Header("Дані програм та ігор")
+                            Header("App and game data")
                             Entry(
-                                "Android/data та obb", "Частково вже враховано в «Програми»", scan.androidDirs, scan.total,
+                                "Android/data and obb", "Partly included in Apps", scan.androidDirs, scan.total,
                                 leading = { Badge("🎮") }, onClick = { folder = "$ROOT/Android"; mode = 0; tab = 1 }
                             )
                         }
@@ -148,19 +148,19 @@ fun Screen(
 private fun categories(scan: Scan): List<Pair<String, Long>> {
     val map = HashMap<String, Long>()
     scan.files.forEach { map.merge(category(it.name), it.size, Long::plus) }
-    if (scan.apps.isNotEmpty()) map["Програми"] = scan.apps.sumOf { it.total }
+    if (scan.apps.isNotEmpty()) map["Apps"] = scan.apps.sumOf { it.total }
     return map.toList().sortedByDescending { it.second }
 }
 
 private fun emoji(category: String) = when (category) {
-    "Фото" -> "🖼"
-    "Відео" -> "🎬"
-    "Аудіо" -> "🎵"
+    "Photos" -> "🖼"
+    "Videos" -> "🎬"
+    "Audio" -> "🎵"
     "APK" -> "📦"
-    "Архіви" -> "🗜"
-    "Документи" -> "📄"
-    "Ігри та образи" -> "🎮"
-    "Програми" -> "📱"
+    "Archives" -> "🗜"
+    "Documents" -> "📄"
+    "Games & disk images" -> "🎮"
+    "Apps" -> "📱"
     else -> "❔"
 }
 
@@ -179,11 +179,11 @@ private fun Badge(symbol: String) = Box(
 private fun Preview(node: Node) {
     val kind = category(node.name)
     val image by produceState<ImageBitmap?>(null, node.path) {
-        if (!node.dir && (kind == "Фото" || kind == "Відео")) value = withContext(Dispatchers.IO) {
+        if (!node.dir && (kind == "Photos" || kind == "Videos")) value = withContext(Dispatchers.IO) {
             runCatching {
                 val box = android.util.Size(160, 160)
                 val file = java.io.File(node.path)
-                (if (kind == "Фото") ThumbnailUtils.createImageThumbnail(file, box, null)
+                (if (kind == "Photos") ThumbnailUtils.createImageThumbnail(file, box, null)
                 else ThumbnailUtils.createVideoThumbnail(file, box, null)).asImageBitmap()
             }.getOrNull()
         }
@@ -208,14 +208,14 @@ private fun AppIcon(pkg: String) {
 private fun ScanCard(p: Progress, filesOk: Boolean, usageOk: Boolean, shizuku: Shizu.State) =
     Card(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Сканую пам'ять…", style = MaterialTheme.typography.titleLarge)
+            Text("Scanning storage…", style = MaterialTheme.typography.titleLarge)
             if (usageOk) Step(
-                "Програми", if (p.apps) "${p.appDone} з ${p.appAll}" else "готово", p.apps,
+                "Apps", if (p.apps) "${p.appDone} of ${p.appAll}" else "Done", p.apps,
                 if (p.appAll > 0) p.appDone.toFloat() / p.appAll else 0f
             )
-            if (filesOk) Step("Файли", "${p.fileCount} шт · ${size(p.fileBytes)}", p.files, null)
-            if (shizuku == Shizu.State.READY) Step("Дані ігор (Android/data)", if (p.android) "рахую…" else "готово", p.android, null)
-            Text("Результати з'являються поступово, можна вже дивитися.", style = MaterialTheme.typography.bodySmall)
+            if (filesOk) Step("Files", "${p.fileCount} items · ${size(p.fileBytes)}", p.files, null)
+            if (shizuku == Shizu.State.READY) Step("Game data (Android/data)", if (p.android) "Counting…" else "Done", p.android, null)
+            Text("Results appear as they’re found; you can browse them right away.", style = MaterialTheme.typography.bodySmall)
         }
     }
 
@@ -245,8 +245,8 @@ private fun Ring(scan: Scan) {
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(size(used), style = MaterialTheme.typography.headlineMedium)
-            Text("з " + size(scan.total))
-            Text("вільно " + size(scan.free), color = accent)
+            Text("of " + size(scan.total))
+            Text("free " + size(scan.free), color = accent)
         }
     }
 }
@@ -299,7 +299,7 @@ private fun Chips(names: List<String>, selected: Int, onSelect: (Int) -> Unit) =
         names.forEachIndexed { i, n -> FilterChip(selected == i, { onSelect(i) }, { Text(n) }) }
     }
 
-private fun short(path: String) = path.removePrefix(ROOT).removePrefix("/").ifEmpty { "Пам'ять" }
+private fun short(path: String) = path.removePrefix(ROOT).removePrefix("/").ifEmpty { "Storage" }
 
 /** Direct children of a folder with summed sizes, built from the flat file list. */
 private fun children(files: List<FileItem>, folder: String): List<Node> {
@@ -360,26 +360,26 @@ private fun Files(
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
             item("filters") {
                 Column {
-                    Chips(listOf("Папки", "Найбільші", "Старі"), mode, onMode)
+                    Chips(listOf("Folders", "Largest", "Oldest"), mode, onMode)
                     if (mode != 0) Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val types = listOf("Усі типи", "Фото", "Відео", "Ігри та образи", "Архіви", "APK", "Аудіо", "Документи", "Інші файли")
+                        val types = listOf("All types", "Photos", "Videos", "Games & disk images", "Archives", "APK", "Audio", "Documents", "Other files")
                         Menu(type ?: types[0], types) { onType(if (it == 0) null else types[it]) }
                         if (mode == 2) {
-                            val ages = listOf("3 міс+", "6 міс+", "Рік+")
+                            val ages = listOf("3+ months", "6+ months", "1+ year")
                             Menu(ages[age], ages) { age = it }
                         }
                     } else Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (folder != ROOT) TextButton({ onFolder(folder.substringBeforeLast('/')) }) { Text("← Назад") }
+                        if (folder != ROOT) TextButton({ onFolder(folder.substringBeforeLast('/')) }) { Text("← Back") }
                         Text(short(folder), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
             val max = nodes.firstOrNull()?.size ?: 0
-            if (nodes.isEmpty()) item { Text(if (busy) "Зачекайте, ще сканую…" else "Тут нічого немає", Modifier.padding(8.dp)) }
+            if (nodes.isEmpty()) item { Text(if (busy) "Please wait, still scanning…" else "Nothing here", Modifier.padding(8.dp)) }
             items(nodes, key = { it.path }) { n ->
-                val date = if (n.modified > 0) ago(n.modified) else "потрібен Shizuku"
+                val date = if (n.modified > 0) ago(n.modified) else "Shizuku required"
                 val parent = short(n.path.substringBeforeLast('/')).split('/').takeLast(2).joinToString("/")
-                val sub = if (n.dir) "Папка ›" else if (mode == 0) date else "$date · $parent"
+                val sub = if (n.dir) "Folder ›" else if (mode == 0) date else "$date · $parent"
                 Entry(
                     n.name, sub, n.size, max, Modifier.animateItem(),
                     selected = n.path in picked, onCheck = { toggle(n) }, leading = { Preview(n) },
@@ -391,9 +391,9 @@ private fun Files(
         }
         AnimatedVisibility(picked.isNotEmpty()) {
             Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton({ picked = emptyMap() }) { Text("✕ Зняти") }
+                TextButton({ picked = emptyMap() }) { Text("✕ Clear") }
                 Button({ actions.trash(picked.values.toList()); picked = emptyMap() }, Modifier.weight(1f)) {
-                    Text("У кошик: ${picked.size} · ${size(picked.values.sumOf { it.size })}", maxLines = 1)
+                    Text("Move to trash: ${picked.size} · ${size(picked.values.sumOf { it.size })}", maxLines = 1)
                 }
             }
         }
@@ -414,7 +414,7 @@ private fun Confirm(title: String, text: String, ok: String, onDismiss: () -> Un
     AlertDialog(
         onDismissRequest = onDismiss, title = { Text(title) }, text = { Text(text) },
         confirmButton = { TextButton({ onDismiss(); onOk() }) { Text(ok) } },
-        dismissButton = { TextButton(onDismiss) { Text("Скасувати") } }
+        dismissButton = { TextButton(onDismiss) { Text("Cancel") } }
     )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -430,17 +430,17 @@ private fun AppList(apps: List<AppItem>, shell: Boolean, actions: Actions) {
     LazyColumn(contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
         item("filters") {
             Column {
-                Chips(listOf("Разом", "Кеш", "Дані", "Давні"), sort) { sort = it }
+                Chips(listOf("Total", "Cache", "Data", "Least recently used"), sort) { sort = it }
                 if (shell) TextButton(actions.trimCaches, Modifier.padding(horizontal = 4.dp)) {
-                    Text("Очистити весь кеш · ${size(apps.sumOf { it.cache })}")
+                    Text("Clear all cache · ${size(apps.sumOf { it.cache })}")
                 }
             }
         }
         val max = shown.maxOfOrNull(value) ?: 0
         items(shown, key = { it.pkg }) {
-            val last = if (it.lastUsed > 0) ago(it.lastUsed) else "не запускали"
+            val last = if (it.lastUsed > 0) ago(it.lastUsed) else "Never launched"
             Entry(
-                it.label, "кеш ${size(it.cache)} · $last", value(it), max,
+                it.label, "Cache ${size(it.cache)} · $last", value(it), max,
                 leading = { AppIcon(it.pkg) }
             ) { open = it }
         }
@@ -449,20 +449,20 @@ private fun AppList(apps: List<AppItem>, shell: Boolean, actions: Actions) {
         ModalBottomSheet({ open = null }) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(app.label, style = MaterialTheme.typography.titleLarge)
-                Text("Разом ${size(app.total)} · дані ${size(app.data)} · кеш ${size(app.cache)}")
+                Text("Total ${size(app.total)} · data ${size(app.data)} · cache ${size(app.cache)}")
                 val wide = Modifier.fillMaxWidth()
-                Button({ actions.settings(app.pkg); open = null }, wide) { Text("Системна сторінка") }
-                if (shell) OutlinedButton({ actions.clearCache(app.pkg); open = null }, wide) { Text("Очистити зовнішній кеш") }
-                if (shell && !app.system) OutlinedButton({ wipe = app; open = null }, wide) { Text("Очистити всі дані") }
-                if (!app.system) OutlinedButton({ actions.uninstall(app.pkg); open = null }, wide) { Text("Видалити застосунок") }
+                Button({ actions.settings(app.pkg); open = null }, wide) { Text("System settings") }
+                if (shell) OutlinedButton({ actions.clearCache(app.pkg); open = null }, wide) { Text("Clear external cache") }
+                if (shell && !app.system) OutlinedButton({ wipe = app; open = null }, wide) { Text("Clear all data") }
+                if (!app.system) OutlinedButton({ actions.uninstall(app.pkg); open = null }, wide) { Text("Uninstall app") }
             }
         }
     }
     wipe?.let { app ->
         Confirm(
-            "Очистити дані ${app.label}?",
-            "Зникнуть вхід в акаунт, налаштування, збереження й завантажене. Відновити це не можна.",
-            "Очистити", { wipe = null }
+            "Clear data for ${app.label}?",
+            "Sign-ins, settings, saves, and downloads will be removed. This can't be undone.",
+            "Clear data", { wipe = null }
         ) { actions.clearData(app.pkg) }
     }
 }
@@ -472,10 +472,10 @@ private fun TrashList(items: List<Trashed>, actions: Actions) {
     var confirm by remember { mutableStateOf(false) }
     Column {
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp)) {
-            if (items.isEmpty()) item { Text("Кошик порожній") }
+            if (items.isEmpty()) item { Text("Trash is empty") }
             items(items, key = { it.slot }) {
                 Entry(
-                    it.origin.substringAfterLast('/'), "Торкніться, щоб відновити\n${short(it.origin)}",
+                    it.origin.substringAfterLast('/'), "Tap to restore\n${short(it.origin)}",
                     it.size, items.maxOf { t -> t.size }, leading = { Badge("↩") }
                 ) {
                     actions.restore(it)
@@ -483,11 +483,11 @@ private fun TrashList(items: List<Trashed>, actions: Actions) {
             }
         }
         if (items.isNotEmpty()) Button({ confirm = true }, Modifier.fillMaxWidth().padding(16.dp)) {
-            Text("Очистити кошик · ${size(items.sumOf { it.size })}")
+            Text("Empty trash · ${size(items.sumOf { it.size })}")
         }
     }
     if (confirm) Confirm(
-        "Видалити назавжди?", "Елементів: ${items.size}. Відновити їх буде неможливо.",
-        "Видалити", { confirm = false }
+        "Delete permanently?", "${items.size} items. This can't be undone.",
+        "Delete", { confirm = false }
     ) { actions.erase(items) }
 }
